@@ -17,4 +17,7 @@ float strtof(const char *nptr, char **endptr);
 long double strtold(const char *nptr, char **endptr);
 long double ldexpl(long double x, int exp);
 
+/* TurboDOS CCP uppercases the command line; normalize flags in tcc_tdos.c */
+#define main tcc_real_main
+
 #endif

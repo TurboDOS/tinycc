@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <errno.h>
+#include <string.h>
 #include "include_shim/time.h"
 #include "include_shim/sys/time.h"
 #include "tcc_tdos.h"
@@ -168,4 +169,102 @@ int gettimeofday(struct timeval *tv, void *tz) {
         tv->tv_usec = 0;
     }
     return 0;
+}
+
+/* --- TurboDOS CCP uppercases the command line; restore lowercase flags --- */
+
+#undef main
+int tcc_real_main(int argc, char **argv);
+
+static void tdos_lower_str(char *s) {
+    for (; *s; s++) {
+        if (*s >= 'A' && *s <= 'Z')
+            *s = (char)(*s - 'A' + 'a');
+    }
+}
+
+static int tdos_str_eq(const char *a, const char *b) {
+    return strcmp(a, b) == 0;
+}
+
+int main(int argc, char **argv) {
+    int i;
+    int skip_next = 0;
+
+    for (i = 1; i < argc; i++) {
+        char *a = argv[i];
+        if (skip_next) {
+            skip_next = 0;
+            continue;
+        }
+        if (a[0] != '-' || a[1] == '\0')
+            continue;
+        if (tdos_str_eq(a, "--"))
+            break;
+
+        /* Options that remain uppercase in tcc */
+        if (tdos_str_eq(a, "-E") || tdos_str_eq(a, "-M") || tdos_str_eq(a, "-MM") ||
+            tdos_str_eq(a, "-MD") || tdos_str_eq(a, "-MMD") || tdos_str_eq(a, "-MP") ||
+            tdos_str_eq(a, "-H") || tdos_str_eq(a, "-P")) {
+            continue;
+        }
+        if (a[1] == 'I' || a[1] == 'D' || a[1] == 'U' || a[1] == 'L' || a[1] == 'B') {
+            if (a[2] == '\0') skip_next = 1;
+            continue;
+        }
+        if (tdos_str_eq(a, "-MF")) {
+            skip_next = 1;
+            continue;
+        }
+
+        /* -O without digit -> -o (output file); -O0/-O1/-O2/-O3 keep -O */
+        if (a[1] == 'O') {
+            if (a[2] == '\0') {
+                a[1] = 'o';
+                skip_next = 1;
+            } else if (!(a[2] >= '0' && a[2] <= '9')) {
+                a[1] = 'o';
+            }
+            continue;
+        }
+
+        /* -WL,... / -WP,... / -W... */
+        if (a[1] == 'W') {
+            if (a[2] == '\0') {
+                a[1] = 'w';
+            } else if (a[2] == 'L' && a[3] == ',') {
+                a[2] = 'l';
+            } else if (a[2] == 'P' && a[3] == ',') {
+                a[2] = 'p';
+            } else {
+                tdos_lower_str(a + 2);
+            }
+            continue;
+        }
+
+        /* -C -> -c, -V -> -v, -VV -> -vv, -G -> -g, -X -> -x, -R -> -r, -S -> -S? (-s is strip) */
+        if (tdos_str_eq(a, "-C") || tdos_str_eq(a, "-V") || tdos_str_eq(a, "-VV") ||
+            tdos_str_eq(a, "-G") || tdos_str_eq(a, "-R") || tdos_str_eq(a, "-AR") ||
+            tdos_str_eq(a, "-STATIC") || tdos_str_eq(a, "-SHARED") ||
+            tdos_str_eq(a, "-NOSTDINC") || tdos_str_eq(a, "-NOSTDLIB") ||
+            tdos_str_eq(a, "-RDYNAMIC") || tdos_str_eq(a, "-PTHREAD") ||
+            tdos_str_eq(a, "-DUMPVERSION") || tdos_str_eq(a, "-DUMPMACHINE") ||
+            tdos_str_eq(a, "-PRINT-SEARCH-DIRS") || tdos_str_eq(a, "-BENCH") ||
+            tdos_str_eq(a, "-VERSION")) {
+            tdos_lower_str(a + 1);
+            continue;
+        }
+        if (tdos_str_eq(a, "-X") || tdos_str_eq(a, "-INCLUDE") || tdos_str_eq(a, "-ISYSTEM")) {
+            tdos_lower_str(a + 1);
+            skip_next = 1;
+            continue;
+        }
+        if (a[1] == 'F' || a[1] == 'M' ||
+            strncmp(a, "-STD=", 5) == 0 || strncmp(a, "-RUN", 4) == 0) {
+            tdos_lower_str(a + 1);
+            continue;
+        }
+    }
+
+    return tcc_real_main(argc, argv);
 }
