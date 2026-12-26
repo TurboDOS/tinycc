@@ -1,17 +1,24 @@
 # TinyCC (`TCC.386`) for TurboDOS 86 32-Bit Mode
 
-Self-contained port of TinyCC (`TCC_TARGET_I386`) for TurboDOS 86's 32-bit Ring-3 `.386` environment (`MON32` / `LOD386.A` / `CPM386.CMD`), built against `libc386` and linked with `tlink86`.
+Port of TinyCC (`TCC_TARGET_I386`) for TurboDOS 86's 32-bit Ring-3 `.386` environment (`MON32` / `LOD386.A` / `CPM386.CMD`), built against `libc386` and linked with `tlink86`.
 
-## Design
+## Prebuilt Executable & User Guide
 
-- **Zero edits to upstream TinyCC:** All TurboDOS shims live in `turbodos386/`, so pulling from `upstream` (`https://repo.or.cz/tinycc.git`, `mob`) merges cleanly.
-- **Target:** `elf32-i386` object files (`tcc -c file.c -o file.o`), linked into `.386` executables via `TLINK86.386`:
-  ```text
-  0A}tcc -c hello.c -o hello.o
-  0A}tlink86 -o hello.386 crt0_386.o hello.o libc386.a
-  0A}hello
-  ```
-- **Memory footprint:** ~300 KB static image inside the 2 MB Ring-3 TPA, leaving ~1.7 MB for compilation.
+- **Executable:** [`TCC.386`](TCC.386) — copy to TurboDOS drive `A:` alongside `TLINK86.386`, `CRT0_386.O`, `LIBC386.A`, and `A:\INC\*.H`.
+- **User Guide:** [`TCC386.md`](TCC386.md) — operation, options, linking, and differences under TurboDOS.
+
+## Quick Usage on TurboDOS 386
+
+```text
+0A}TCC -c TCCTEST.C -o TCCTEST.O
+0A}TLINK86 -o TCCTEST.386 CRT0_386.O TCCTEST.O LIBC386.A
+0A}TCCTEST
+```
+
+## Repo Layout
+
+- `turbodos386/` — self-contained TurboDOS build, config, and POSIX/C99 shims (`tcc_tdos.c`, `tcc_tdos.h`, `include_shim/`).
+- `tcc.h` — adds `#elif defined(__TURBODOS__)` (5 lines) for case-insensitive paths (`strcasecmp`), `;` path separator, and `\` + `/` directory separators. All other upstream TinyCC files are unmodified so `git fetch upstream && git merge upstream/mob` stays clean.
 
 ## Building
 

@@ -1,4 +1,3 @@
 *.o
-TCC.386
 c2str
 include_shim/tccdefs_.h
